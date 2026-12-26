@@ -241,6 +241,12 @@ function close() end
 
 --- Set options.
 --
+-- On Windows a number must fit into 32 bits, except for the options with
+-- `_LARGE` in their name and the few others that libcurl defines with 64 bits.
+-- Larger numbers raise an error.
+--
+-- Options with `_BLOB` in their name take the data itself as a string.
+--
 -- @tparam number|table opt one of `curl.OPT_XXX` constant or options table
 -- @param ... value
 -- @treturn easy self
@@ -521,10 +527,10 @@ function setopt_chunk_end_function() end
 -- @return[1] self
 function setopt_httppost() end
 
---- Set HTTP multipart/formdata.
+--- Set data to send in a HTTP POST request.
 --
 -- @tparam string data
--- @tparam[opt=#data] number length
+-- @tparam[opt=#data] number length send only the first `length` bytes, not more than `#data`
 -- @return[1] self
 function setopt_postfields() end
 

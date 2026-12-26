@@ -201,15 +201,15 @@ OPT_ENTRY( proxy_transfer_mode,     PROXY_TRANSFER_MODE,     LNG, 0,            
 OPT_ENTRY( crlf,                    CRLF,                    LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( range,                   RANGE,                   STR, LCURL_STORE_STRING, LCURL_DEFAULT_VALUE )
 OPT_ENTRY( resume_from,             RESUME_FROM,             LNG, 0,                  LCURL_DEFAULT_VALUE )
-OPT_ENTRY( resume_from_large,       RESUME_FROM_LARGE,       LNG, 0,                  LCURL_DEFAULT_VALUE )
+OPT_ENTRY( resume_from_large,       RESUME_FROM_LARGE,       OFF, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( customrequest,           CUSTOMREQUEST,           STR, LCURL_STORE_STRING, LCURL_DEFAULT_VALUE )
 OPT_ENTRY( filetime,                FILETIME,                LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( nobody,                  NOBODY,                  LNG, 0,                  LCURL_DEFAULT_VALUE )
-OPT_ENTRY( infilesize,              INFILESIZE,              LNG, 0,                  LCURL_DEFAULT_VALUE )/*! @fixme doc says `Unset` */
-OPT_ENTRY( infilesize_large,        INFILESIZE_LARGE,        LNG, 0,                  LCURL_DEFAULT_VALUE )/*! @fixme doc says `Unset` */
+OPT_ENTRY( infilesize,              INFILESIZE,              LNG, 0,                  -1                  )
+OPT_ENTRY( infilesize_large,        INFILESIZE_LARGE,        OFF, 0,                  -1                  )
 OPT_ENTRY( upload,                  UPLOAD,                  LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( maxfilesize,             MAXFILESIZE,             LNG, 0,                  LCURL_DEFAULT_VALUE ) /*! @fixme doc says `None` */
-OPT_ENTRY( maxfilesize_large,       MAXFILESIZE_LARGE,       LNG, 0,                  LCURL_DEFAULT_VALUE ) /*! @fixme doc says `None` */
+OPT_ENTRY( maxfilesize_large,       MAXFILESIZE_LARGE,       OFF, 0,                  LCURL_DEFAULT_VALUE ) /*! @fixme doc says `None` */
 OPT_ENTRY( timecondition,           TIMECONDITION,           LNG, 0,                  CURL_TIMECOND_NONE )
 OPT_ENTRY( timevalue,               TIMEVALUE,               LNG, 0,                  LCURL_DEFAULT_VALUE )
 
@@ -217,8 +217,8 @@ OPT_ENTRY( timeout,                 TIMEOUT,                 LNG, 0,            
 OPT_ENTRY( timeout_ms,              TIMEOUT_MS,              LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( low_speed_limit,         LOW_SPEED_LIMIT,         LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( low_speed_time,          LOW_SPEED_TIME,          LNG, 0,                  LCURL_DEFAULT_VALUE )
-OPT_ENTRY( max_send_speed_large,    MAX_SEND_SPEED_LARGE,    LNG, 0,                  LCURL_DEFAULT_VALUE )
-OPT_ENTRY( max_recv_speed_large,    MAX_RECV_SPEED_LARGE,    LNG, 0,                  LCURL_DEFAULT_VALUE )
+OPT_ENTRY( max_send_speed_large,    MAX_SEND_SPEED_LARGE,    OFF, 0,                  LCURL_DEFAULT_VALUE )
+OPT_ENTRY( max_recv_speed_large,    MAX_RECV_SPEED_LARGE,    OFF, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( maxconnects,             MAXCONNECTS,             LNG, 0,                  5 )
 OPT_ENTRY( fresh_connect,           FRESH_CONNECT,           LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( forbid_reuse,            FORBID_REUSE,            LNG, 0,                  LCURL_DEFAULT_VALUE )

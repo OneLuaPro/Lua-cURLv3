@@ -92,6 +92,7 @@ static void lcurl_hpost_stream_free_last(lua_State *L, lcurl_hpost_t *p){
   if(!ptr->next){
     lcurl_hpost_stream_free(L, ptr);
     p->stream = 0;
+    return;
   }
 
   while(ptr->next->next) ptr = ptr->next;
@@ -349,6 +350,7 @@ static int lcurl_hpost_add_stream(lua_State *L){
 
   if(code != CURL_FORMADD_OK){
     lcurl_hpost_stream_free_last(L, p);
+    if(list) curl_slist_free_all(list);
     return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_FORM, code);
   }
 

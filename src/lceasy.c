@@ -130,7 +130,7 @@ static int lcurl_easy_to_s(lua_State *L){
   return 1;
 }
 
-static int lcurl_easy_cleanup_storage(lua_State *L, lcurl_easy_t *p){
+static void lcurl_easy_cleanup_storage(lua_State *L, lcurl_easy_t *p){
   int i;
 
   if(p->storage != LUA_NOREF){
@@ -364,8 +364,12 @@ static int lcurl_opt_set_long_(lua_State *L, int opt){
     }
   }
   else{
+    int64_t n;
     luaL_argcheck(L, lua_type(L, 2) == LUA_TNUMBER, 2, "number or boolean expected");
-    val = luaL_checklong(L, 2);
+    n = lutil_checkint64(L, 2);
+    /* `long` has only 32 bits on Windows. Bit masks may use all of them. */
+    luaL_argcheck(L, (n == (long)n) || (n == (int64_t)(unsigned long)n), 2, "number out of range");
+    val = (long)n;
   }
 
   code = curl_easy_setopt(p->curl, opt, val);
@@ -375,8 +379,6 @@ static int lcurl_opt_set_long_(lua_State *L, int opt){
   lua_settop(L, 1);
   return 1;
 }
-
-#if LCURL_CURL_VER_GE(7,59,0)
 
 static int lcurl_opt_set_off_(lua_State *L, int opt){
   lcurl_easy_t *p = lcurl_geteasy(L);
@@ -392,8 +394,6 @@ static int lcurl_opt_set_off_(lua_State *L, int opt){
   lua_settop(L, 1);
   return 1;
 }
-
-#endif
 
 static int lcurl_opt_set_string_(lua_State *L, int opt, int store){
   lcurl_easy_t *p = lcurl_geteasy(L);
@@ -451,18 +451,20 @@ static int lcurl_opt_set_slist_(lua_State *L, int opt, int list_no){
 
 static int lcurl_opt_set_blob_(lua_State *L, int opt){
   lcurl_easy_t *p = lcurl_geteasy(L);
-  CURLcode code; const char *value; size_t len;
-  struct curl_blob blob;
+  CURLcode code; const char *value; size_t len = 0;
+  struct curl_blob blob = {0};
 
   luaL_argcheck(L, lua_type(L, 2) == LUA_TSTRING || lutil_is_null(L, 2), 2, "string expected");
 
   value = lua_tolstring(L, 2, &len);
 
-  blob.data = (void*)value;
-  blob.len = len;
-  blob.flags = CURL_BLOB_COPY;
+  if(value){
+    blob.data  = (void*)value;
+    blob.len   = len;
+    blob.flags = CURL_BLOB_COPY;
+  }
 
-  code = curl_easy_setopt(p->curl, opt, value);
+  code = curl_easy_setopt(p->curl, opt, value ? &blob : NULL);
 
   if(code != CURLE_OK){
     return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, code);
@@ -504,17 +506,17 @@ static int lcurl_easy_set_POSTFIELDS(lua_State *L){
   lcurl_easy_t *p = lcurl_geteasy(L);
   size_t len; const char *val = luaL_checklstring(L, 2, &len);
   CURLcode code;
-  if(lua_isnumber(L, 3)){
-    size_t n = (size_t)lua_tonumber(L, 3);
-    luaL_argcheck(L, len <= n, 3, "data length too big");
-    len = n;
+  if(lua_isnumber(L, 3)){ /* send only the first n bytes */
+    lua_Number n = lua_tonumber(L, 3);
+    luaL_argcheck(L, (n >= 0) && (n <= (lua_Number)len), 3, "data length out of range");
+    len = (size_t)n;
   }
   code = curl_easy_setopt(p->curl, CURLOPT_POSTFIELDS, val);
   if(code != CURLE_OK){
     return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, code);
   }
   lcurl_storage_preserve_iv(L, p->storage, CURLOPT_POSTFIELDS, 2);
-  code = curl_easy_setopt(p->curl, CURLOPT_POSTFIELDSIZE, (long)len);
+  code = curl_easy_setopt(p->curl, CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t)len);
   if(code != CURLE_OK){
     return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, code);
   }
@@ -644,8 +646,6 @@ static int lcurl_opt_unset_long_(lua_State *L, int opt, long val){
   return 1;
 }
 
-#if LCURL_CURL_VER_GE(7,59,0)
-
 static int lcurl_opt_unset_off_(lua_State *L, int opt, curl_off_t val){
   lcurl_easy_t *p = lcurl_geteasy(L);
   CURLcode code;
@@ -657,8 +657,6 @@ static int lcurl_opt_unset_off_(lua_State *L, int opt, curl_off_t val){
   lua_settop(L, 1);
   return 1;
 }
-
-#endif
 
 static int lcurl_opt_unset_string_(lua_State *L, int opt, const char *val){
   lcurl_easy_t *p = lcurl_geteasy(L);
@@ -702,7 +700,7 @@ static int lcurl_opt_unset_blob_(lua_State *L, int opt){
   lcurl_easy_t *p = lcurl_geteasy(L);
   CURLcode code;
 
-  code = curl_easy_setopt(p->curl, opt, 0);
+  code = curl_easy_setopt(p->curl, opt, NULL);
   if(code != CURLE_OK){
     return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, code);
   }
@@ -866,7 +864,7 @@ static int lcurl_easy_unset_POSTFIELDS(lua_State *L){
     return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, code);
   }
 
-  curl_easy_setopt(p->curl, CURLOPT_POSTFIELDSIZE, -1);
+  curl_easy_setopt(p->curl, CURLOPT_POSTFIELDSIZE_LARGE, (curl_off_t)-1);
   lcurl_storage_remove_i(L, p->storage, CURLOPT_POSTFIELDS);
 
   lua_settop(L, 1);
@@ -1419,6 +1417,7 @@ size_t lcurl_read_callback(lua_State *L,
   assert(data);
   if(data_size > ret){
     data_size = ret;
+    lua_settop(L, top + 1); /* luaL_ref takes the top value */
     rbuffer->ref = luaL_ref(L, LCURL_LUA_REGISTRY);
     rbuffer->off = data_size;
   }
