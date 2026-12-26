@@ -630,12 +630,15 @@ end
 function Multi:remove_handle(e)
   local h = e:handle()
 
-  if self._easy[h] then
+  -- this can call the socketfunction, so the easy object has to be known
+  local ok, err = remove_handle(self, h)
+
+  if ok and self._easy[h] then
     self._easy[h], self._easy.n = nil, self._easy.n - 1
   end
   assert(self._easy.n >= 0)
 
-  return remove_handle(self, h)
+  return ok, err
 end
 
 function Multi:info_read(...)
@@ -674,9 +677,9 @@ end
 local function wrap_socketfunction(self, cb)
   local ptr = setmetatable({value = self},{__mode = 'v'})
   return function(h, ...)
-    local e = ptr.value._easy[h]
-    if e then return cb(e, ...) end
-    return 0
+    -- there is no easy object if libcurl uses the socket for itself
+    local multi = ptr.value
+    return cb(h and multi and multi._easy[h] or nil, ...)
   end
 end
 

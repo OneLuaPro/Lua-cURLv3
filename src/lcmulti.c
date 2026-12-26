@@ -32,6 +32,8 @@ static const char *LCURL_MULTI = LCURL_MULTI_NAME;
 static void lcurl__multi_validate_sate(lua_State *L, lcurl_multi_t *p){
   int top = lua_gettop(L);
 
+  if(p->h_ref == LUA_NOREF) return; // closed
+
   lua_rawgeti(L, LCURL_LUA_REGISTRY, p->h_ref);
   assert(lua_istable(L, -1));
 
@@ -57,7 +59,8 @@ static void lcurl__multi_validate_sate(lua_State *L, lcurl_multi_t *p){
 void lcurl__multi_assign_lua(lua_State *L, lcurl_multi_t *p, lua_State *value, int assign_easy){
   lcurl__multi_validate_sate(L, p);
 
-  if((assign_easy)&&(p->L != value)){
+  // there is no table with easy handles after `close`
+  if((assign_easy)&&(p->L != value)&&(p->h_ref != LUA_NOREF)){
     lua_rawgeti(L, LCURL_LUA_REGISTRY, p->h_ref);
     lua_pushnil(L);
     while(lua_next(L, -2)){
@@ -83,7 +86,9 @@ int lcurl_multi_create(lua_State *L, int error_mode){
   p->err_mode = error_mode;
   if(!p->curl) return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_MULTI, CURLM_INTERNAL_ERROR);
   p->L = NULL;
-  lcurl_util_new_weak_table(L, "v");
+  // Lua must not collect an easy handle as long as libcurl uses it. Inside of
+  // a callback it is not possible to remove it from the multi handle.
+  lua_newtable(L);
   p->h_ref = luaL_ref(L, LCURL_LUA_REGISTRY);
   p->tm.cb_ref = p->tm.ud_ref = LUA_NOREF;
   p->sc.cb_ref = p->sc.ud_ref = LUA_NOREF;
@@ -109,10 +114,37 @@ static int lcurl_multi_to_s(lua_State *L){
   return 1;
 }
 
+/* libcurl refuses the call inside of a callback and still uses the handle.
+ * With any other result the easy handle is detached, even if e.g.
+ * `timerfunction` fails.
+ */
+static int lcurl_multi_is_refused(CURLMcode code){
+#if LCURL_CURL_VER_GE(7,59,0)
+  return code == CURLM_RECURSIVE_API_CALL;
+#else
+  (void)code;
+  return 0;
+#endif
+}
+
 static int lcurl_multi_cleanup(lua_State *L){
   lcurl_multi_t *p = lcurl_getmulti(L);
   if(p->curl){
-    curl_multi_cleanup(p->curl);
+    // may call `timerfunction` and `socketfunction`
+    CURLMcode code;
+    lua_State *curL;
+
+    curL = p->L; lcurl__multi_assign_lua(L, p, L, 1);
+    code = curl_multi_cleanup(p->curl);
+#ifndef LCURL_RESET_NULL_LUA
+    if(curL != NULL)
+#endif
+    lcurl__multi_assign_lua(L, p, curL, 1);
+
+    if(lcurl_multi_is_refused(code)){
+      return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_MULTI, code);
+    }
+
     p->curl = NULL;
   }
 
@@ -148,6 +180,10 @@ static int lcurl_multi_add_handle(lua_State *L){
   lcurl_easy_t  *e = lcurl_geteasy_at(L, 2);
   CURLMcode code;
   lua_State *curL;
+
+  if(!p->curl){
+    return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_MULTI, CURLM_BAD_HANDLE);
+  }
 
   if(e->multi){
     return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_MULTI, 
@@ -227,7 +263,7 @@ CURLMcode lcurl__multi_remove_handle(lua_State *L, lcurl_multi_t *p, lcurl_easy_
 #endif
   lcurl__multi_assign_lua(L, p, curL, 1);
 
-  if(code == CURLM_OK){
+  if(!lcurl_multi_is_refused(code)){
     e->multi = NULL;
     lua_rawgeti(L, LCURL_LUA_REGISTRY, p->h_ref);
     lua_pushnil(L);
@@ -263,6 +299,7 @@ static int lcurl_multi_info_read(lua_State *L){
   int msgs_in_queue = 0;
   CURLMsg *msg = curl_multi_info_read(p->curl, &msgs_in_queue);
   int remove = lua_toboolean(L, 2);
+  CURLcode result;
 
   lcurl_easy_t *e;
   if(!msg){
@@ -274,29 +311,16 @@ static int lcurl_multi_info_read(lua_State *L){
     lua_rawgeti(L, LCURL_LUA_REGISTRY, p->h_ref);
     lua_rawgetp(L, -1, msg->easy_handle);
     e = lcurl_geteasy_at(L, -1);
+    result = msg->data.result; // `msg` is not valid after remove
     if(remove){
       //! @fixme We ignore any errors
-      CURLMcode code;
-      lua_State *curL;
-
-      curL = p->L; lcurl__multi_assign_lua(L, p, L, 1);
-      code = curl_multi_remove_handle(p->curl, e->curl);
-#ifndef LCURL_RESET_NULL_LUA
-      if(curL != NULL)
-#endif
-      lcurl__multi_assign_lua(L, p, curL, 1);
-
-      if(CURLM_OK == code){
-        e->multi = NULL;
-        lua_pushnil(L);
-        lua_rawsetp(L, -3, e->curl);
-      }
+      lcurl__multi_remove_handle(L, p, e);
     }
-    if(msg->data.result == CURLE_OK){
+    if(result == CURLE_OK){
       lua_pushboolean(L, 1);
       return 2;
     }
-    return 1 + lcurl_fail_ex(L, LCURL_ERROR_RETURN, LCURL_ERROR_EASY, msg->data.result);
+    return 1 + lcurl_fail_ex(L, LCURL_ERROR_RETURN, LCURL_ERROR_EASY, result);
   }
 
   // @todo handle unknown message
@@ -486,6 +510,10 @@ static int lcurl_multi_set_callback(lua_State *L,
   const char *method, void *func
 )
 {
+  if(!p->curl){
+    return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_MULTI, CURLM_BAD_HANDLE);
+  }
+
   lcurl_set_callback(L, c, 2, method);
 
   curl_multi_setopt(p->curl, OPT_CB, (c->cb_ref == LUA_NOREF)?0:func);
@@ -545,7 +573,6 @@ static int lcurl_multi_set_TIMERFUNCTION(lua_State *L){
 static int lcurl_multi_socket_callback(CURL *easy, curl_socket_t s, int what, void *arg, void *socketp){
   lcurl_multi_t *p = arg;
   lua_State *L = p->L;
-  lcurl_easy_t *e;
   int n, top;
 
   assert(NULL != p->L);
@@ -554,8 +581,8 @@ static int lcurl_multi_socket_callback(CURL *easy, curl_socket_t s, int what, vo
   n = lcurl_util_push_cb(L, &p->sc);
 
   lua_rawgeti(L, LCURL_LUA_REGISTRY, p->h_ref);
+  // nil if libcurl uses its own easy handle, e.g. to close a connection
   lua_rawgetp(L, -1, easy);
-  e = lcurl_geteasy_at(L, -1);
   lua_remove(L, -2);
   lcurl_push_os_socket(L, s);
   lua_pushinteger(L, what);

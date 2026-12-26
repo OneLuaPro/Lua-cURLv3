@@ -226,6 +226,9 @@ function unescape() end
 
 --- Re-initializes all options previously set.
 --
+-- This is an error during a transfer and as long as the easy object is added
+-- to a multi object.
+--
 -- @treturn easy self
 function reset() end
 
@@ -236,7 +239,9 @@ function reset() end
 function pause() end
 
 --- End easy session
--- 
+--
+-- Inside of a callback of the same transfer this is an error.
+--
 function close() end
 
 --- Set options.
@@ -551,7 +556,8 @@ do
 
 --- Add Easy object.
 --
--- Caller must ensure that easy object is alive until end of operation.
+-- The multi object keeps the easy object alive until it is removed with
+-- `remove_handle` or `info_read(true)` or one of both is closed.
 --
 -- @treturn multi self
 -- @tparam easy handle
@@ -621,6 +627,32 @@ function setopt_timerfunction() end
 --
 function setopt_timerfunction() end
 
+--- Set socket callback.
+--
+-- libcurl calls it to tell which events of a socket the event loop has to
+-- wait for. The parameters are the context if any, the easy handle, the socket
+-- and one of the `curl.POLL_XXX` constants.
+--
+-- The easy handle is `nil` if libcurl uses the socket for itself, e.g. to close
+-- a connection. The event loop has to handle such a socket like any other one.
+-- `curl.POLL_REMOVE` can also come without the easy handle that was reported
+-- for the socket before, so the socket should be the key to find it again.
+--
+-- @tparam function socket socket callback
+-- @param[opt] context socket context
+-- @treturn multi self
+--
+function setopt_socketfunction() end
+
+--- Set socket callback.
+--
+-- This call same as multi:setopt_socketfunction(socket.socket, socket)
+--
+-- @tparam userdata|table socket socket object
+-- @treturn multi self
+--
+function setopt_socketfunction() end
+
 --- Polls on all easy objects in a multi object.
 --
 -- @tparam[opt] number timeout milliseconds timeout. By default it is `multi:timeout()`.
@@ -635,6 +667,8 @@ function wait() end
 function timeout() end
 
 --- End multi session.
+--
+-- Inside of a callback this is an error.
 --
 function close() end
 
@@ -657,6 +691,8 @@ do
 function setopt() end
 
 --- End share session.
+--
+-- If easy handles still use the share it is freed together with the last one.
 --
 function close() end
 

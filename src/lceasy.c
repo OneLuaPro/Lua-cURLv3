@@ -30,6 +30,12 @@ static const char *LCURL_EASY = LCURL_EASY_NAME;
 #  define LCURL_E_UNKNOWN_OPTION CURLE_UNKNOWN_TELNET_OPTION
 #endif
 
+#if LCURL_CURL_VER_GE(7,59,0)
+#  define LCURL_E_RECURSIVE_API_CALL CURLE_RECURSIVE_API_CALL
+#else
+#  define LCURL_E_RECURSIVE_API_CALL CURLE_BAD_FUNCTION_ARGUMENT
+#endif
+
 /* Before call curl_XXX function which can call any callback
  * need set Current Lua thread pointer in easy/multi contexts.
  * But it also possible that we already in callback call.
@@ -81,6 +87,7 @@ int lcurl_easy_create(lua_State *L, int error_mode){
   p->L                = NULL;
   p->post             = NULL;
   p->multi            = NULL;
+  p->performing       = 0;
 #if LCURL_CURL_VER_GE(7,56,0)
   p->mime             = NULL;
 #endif
@@ -202,14 +209,32 @@ static void lcurl_easy_cleanup_storage(lua_State *L, lcurl_easy_t *p){
   }
 }
 
+/* Pushes the share object that is used by the easy handle or nil. */
+static void lcurl_easy_push_share(lua_State *L, lcurl_easy_t *p){
+  if(p->storage == LUA_NOREF) lua_pushnil(L);
+  else lcurl_storage_get_i(L, p->storage, CURLOPT_SHARE);
+}
+
+/* Pops the value pushed by `lcurl_easy_push_share`. */
+static void lcurl_easy_release_share(lua_State *L){
+  if(!lua_isnil(L, -1)) lcurl__share_release(lcurl_getshare_at(L, -1));
+  lua_pop(L, 1);
+}
+
 static int lcurl_easy_cleanup(lua_State *L){
   lcurl_easy_t *p = lcurl_geteasy(L);
   lua_settop(L, 1);
 
-  if(p->multi){
-    LCURL_UNUSED_VAR CURLMcode code = lcurl__multi_remove_handle(L, p->multi, p);
+  // libcurl refuses both cases and still uses the handle
+  if(p->performing){
+    return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, LCURL_E_RECURSIVE_API_CALL);
+  }
 
-    //! @todo what I can do if I can not remove it???
+  if(p->multi){
+    CURLMcode code = lcurl__multi_remove_handle(L, p->multi, p);
+    if(p->multi){
+      return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_MULTI, code);
+    }
   }
 
   if(p->curl){
@@ -229,7 +254,9 @@ static int lcurl_easy_cleanup(lua_State *L){
     p->curl = NULL;
   }
 
+  lcurl_easy_push_share(L, p);
   lcurl_easy_cleanup_storage(L, p);
+  lcurl_easy_release_share(L);
 
   lua_pushnil(L);
   lua_rawset(L, LCURL_USERVALUES);
@@ -248,8 +275,14 @@ static int lcurl_easy_perform(lua_State *L){
 
   // store reference to current coroutine to callbacks
   // User should not call `perform` if handle assign to multi
+  if(p->performing){
+    return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, LCURL_E_RECURSIVE_API_CALL);
+  }
+
   curL = p->L; lcurl__easy_assign_lua(L, p, L, 0);
+  p->performing = 1;
   code = curl_easy_perform(p->curl);
+  p->performing = 0;
 #ifndef LCURL_RESET_NULL_LUA
   if(curL != NULL)
 #endif
@@ -310,11 +343,22 @@ static int lcurl_easy_unescape(lua_State *L){
 
 static int lcurl_easy_reset(lua_State *L){
   lcurl_easy_t *p = lcurl_geteasy(L);
+
+  // libcurl ignores the call silently and still uses the options
+  if(p->performing || p->multi){
+    return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY,
+      p->performing ? LCURL_E_RECURSIVE_API_CALL : CURLE_BAD_FUNCTION_ARGUMENT);
+  }
+
   curl_easy_reset(p->curl);
   lua_settop(L, 1);
 
+  /* `curl_easy_reset` does not detach the share */
+  lcurl_easy_push_share(L, p);
   lcurl_easy_cleanup_storage(L, p);
   p->storage = lcurl_storage_init(L);
+  if(!lua_isnil(L, 2)) lcurl_storage_preserve_iv(L, p->storage, CURLOPT_SHARE, 2);
+  lua_settop(L, 1);
 
   return 1;
 }
@@ -332,7 +376,17 @@ static int lcurl_easy_mime(lua_State *L){
 
 static int lcurl_easy_upkeep(lua_State *L){
   lcurl_easy_t *p = lcurl_geteasy(L);
-  CURLcode code = curl_easy_upkeep(p->curl);
+  CURLcode code;
+  lua_State *curL;
+
+  // may close connections
+  curL = p->L; lcurl__easy_assign_lua(L, p, L, 1);
+  code = curl_easy_upkeep(p->curl);
+#ifndef LCURL_RESET_NULL_LUA
+  if(curL != NULL)
+#endif
+  lcurl__easy_assign_lua(L, p, curL, 1);
+
   if(code == CURLE_OK){
     lua_settop(L, 1);
     return 1;
@@ -555,12 +609,14 @@ static int lcurl_easy_set_HTTPPOST(lua_State *L){
 static int lcurl_easy_set_SHARE(lua_State *L){
   lcurl_easy_t *p = lcurl_geteasy(L);
   lcurl_share_t *sh = lcurl_getshare_at(L, 2);
-  CURLcode code = curl_easy_setopt(p->curl, CURLOPT_SHARE, sh->curl);
+  CURLcode code = curl_easy_setopt(p->curl, CURLOPT_SHARE, sh->closing ? NULL : sh->curl);
   if(code != CURLE_OK){
     return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, code);
   }
 
+  lcurl_easy_push_share(L, p);
   lcurl_storage_preserve_iv(L, p->storage, CURLOPT_SHARE, 2);
+  lcurl_easy_release_share(L);
 
   lua_settop(L, 1);
   return 1;
@@ -778,7 +834,9 @@ static int lcurl_easy_unset_SHARE(lua_State *L){
     return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, code);
   }
 
+  lcurl_easy_push_share(L, p);
   lcurl_storage_remove_i(L, p->storage, CURLOPT_SHARE);
+  lcurl_easy_release_share(L);
 
   lua_settop(L, 1);
   return 1;

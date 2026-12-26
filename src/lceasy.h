@@ -71,6 +71,8 @@ typedef struct lcurl_easy_tag{
 
   lcurl_multi_t *multi;
 
+  int performing; /* inside of `curl_easy_perform` */
+
 #if LCURL_CURL_VER_GE(7,56,0)
   lcurl_mime_t *mime;
 #endif

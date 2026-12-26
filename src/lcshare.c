@@ -26,6 +26,7 @@ int lcurl_share_create(lua_State *L, int error_mode){
   p = lutil_newudatap(L, lcurl_share_t, LCURL_SHARE);
   p->curl = curl_share_init();
   p->err_mode = error_mode;
+  p->closing = 0;
   if(!p->curl) return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_SHARE, CURLSHE_NOMEM);
 
   if(lua_type(L, 1) == LUA_TTABLE){
@@ -49,14 +50,24 @@ static int lcurl_easy_to_s(lua_State *L){
   return 1;
 }
 
+static void lcurl_share_free(lcurl_share_t *p){
+  /* libcurl refuses to free a share that is still used by an easy handle.
+   * In this case the last easy handle frees it. When Lua closes the state it
+   * finalizes the objects in reverse order of creation, so this also happens
+   * to scripts that never call `close`.
+   */
+  p->closing = (curl_share_cleanup(p->curl) == CURLSHE_IN_USE);
+  if(!p->closing) p->curl = NULL;
+}
+
 static int lcurl_share_cleanup(lua_State *L){
   lcurl_share_t *p = lcurl_getshare(L);
-  if(p->curl){
-    curl_share_cleanup(p->curl);
-    p->curl = NULL;
-  }
-
+  if(p->curl) lcurl_share_free(p);
   return 0;
+}
+
+void lcurl__share_release(lcurl_share_t *p){
+  if(p->curl && p->closing) lcurl_share_free(p);
 }
 
 //{ OPTIONS

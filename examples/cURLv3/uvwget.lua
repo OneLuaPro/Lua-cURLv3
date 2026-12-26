@@ -77,6 +77,7 @@ local timer, multi
 local qtask = ut.Queue.new() -- wait tasks
 local qfree = ut.Queue.new() -- avaliable easy handles
 local qeasy = {}             -- all easy handles
+local contexts = {}          -- polled sockets
 
 local function on_begin(handle, url, num)
   local filename = tostring(num) ..  ".download"
@@ -109,9 +110,6 @@ local function cleanup()
   for i, easy in ipairs(qeasy) do
     multi:remove_handle(easy)
     if easy.data then
-      local context = easy.data.context
-      if context then context:close() end
-
       local file = easy.data.file
       if file then on_end(easy, 'closed', easy:getinfo_effective_url()) end
     end
@@ -182,22 +180,23 @@ on_curl_timeout = function(ms)
   end
 end
 
+-- `easy` is nil if libcurl uses the socket for itself, e.g. to close it
 on_curl_action = function(easy, fd, action)
   local ok, err = pcall(function()
     trace("CURL::SOCKET", easy, fd, ACTION_NAMES[action] or action)
 
-    local context = easy.data.context
+    local context = contexts[fd]
 
     local flag = POLL_IO_FLAGS[action]
     if flag then
       if not context then
         context = Context.new(fd)
-        easy.data.context = context
+        contexts[fd] = context
       end
       context:poll(flag, on_libuv_poll)
     elseif action == curl.POLL_REMOVE then
       if context then
-        easy.data.context = nil
+        contexts[fd] = nil
         context:close()
       end
     end
@@ -223,10 +222,6 @@ local curl_check_multi_info = function()
     if easy == 0 then break end
 
     local done_url = easy:getinfo_effective_url()
-
-    local context = easy.data.context
-    if context then context:close() end
-    easy.data.context = nil
 
     if ok then on_end(easy, nil, done_url) else on_end(easy, err, done_url) end
 
