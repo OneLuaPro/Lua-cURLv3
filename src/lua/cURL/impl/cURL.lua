@@ -367,6 +367,8 @@ Easy.setopt_proxytype = wrap_setopt_flags("proxytype", {
   ["SOCKS4A"         ] = curl.PROXY_SOCKS4A;
   ["SOCKS5_HOSTNAME" ] = curl.PROXY_SOCKS5_HOSTNAME;
   ["HTTPS"           ] = curl.PROXY_HTTPS;
+  ["HTTPS2"          ] = curl.PROXY_HTTPS2;
+  ["HTTPS3"          ] = curl.PROXY_HTTPS3;
 })
 
 Easy.setopt_httpauth  = wrap_setopt_flags("httpauth", {
@@ -383,6 +385,8 @@ Easy.setopt_httpauth  = wrap_setopt_flags("httpauth", {
   ["ANY"             ] = curl.AUTH_ANY;
   ["ANYSAFE"         ] = curl.AUTH_ANYSAFE;
   ["BEARER"          ] = curl.AUTH_BEARER;
+  ["AWS_SIGV4"       ] = curl.AUTH_AWS_SIGV4;
+  ["HTTPSIG"         ] = curl.AUTH_HTTPSIG;
 })
 
 Easy.setopt_ssh_auth_types = wrap_setopt_flags("ssh_auth_types", {

@@ -17,70 +17,83 @@ describe("Modern libcurl (Intel-built) Features", function()
 	 e:setopt_url("https://www.google.com")
 	 e:setopt_nobody(true) -- HEAD request only
 	 local ok, err = pcall(function() e:perform() end)
-	 assert.True(ok)
+	 assert.is_true(ok, "Curl error: " .. tostring(err))
 	 assert.equal(200, e:getinfo_response_code())
    end)
    
    it("should attempt HTTP/3 (QUIC) connection", function()
 	 e:setopt_url("https://www.google.com")
-	 e:setopt_http_version(4) -- CURL_HTTP_VERSION_3
+	 e:setopt_http_version(curl.HTTP_VERSION_3)
 	 e:setopt_verbose(false)
 	 e:setopt_nobody(true)
             
-	 local ok = pcall(function() e:perform() end)
-	 assert.True(ok)
+	 local ok, err = pcall(function() e:perform() end)
+	 assert.is_true(ok, "Curl error: " .. tostring(err))
 	 -- Note: Google might return h2 first (alt-svc), 
 	 -- but the library must not crash or error out.
    end)
 
    it("should support Unicode/IDN domain names", function()
-	 -- Testing with a German umlaut domain
-	 e:setopt_url("https://www.müller.de")
-	 e:setopt_nobody(true)
-	 local ok = pcall(function() e:perform() end)
-	 assert.True(ok)
+	 -- A server in this process takes the role of a proxy. The request
+	 -- tells it the name that libcurl made of the domain.
+	 local socket = require("socket")
+	 local server = assert(socket.bind("127.0.0.1", 0))
+	 server:settimeout(0)
+	 local _, port = server:getsockname()
+	 local e = curl.easy({
+	       url     = "http://www.m\u{fc}ller.de/",
+	       proxy   = "http://127.0.0.1:" .. port,
+	       noproxy = "",
+	       timeout = 10,
+	 })
+	 local m = curl.multi()
+	 m:add_handle(e)
+	 local client, received = nil, ""
+	 local deadline = socket.gettime() + 10
+	 repeat
+	    m:perform()
+	    m:wait(5)
+	    client = client or server:accept()
+	    if client then
+	       client:settimeout(0)
+	       local data, _, part = client:receive(1024)
+	       received = received .. (data or part or "")
+	    end
+	 until received:find("\r\n") or socket.gettime() > deadline
+	 m:remove_handle(e)
+	 m:close()
+	 e:close()
+	 if client then client:close() end
+	 server:close()
+	 assert.equal("GET http://www.xn--mller-kva.de/ HTTP/1.1",
+		      received:match("^[^\r\n]*"))
    end)
 
-   it("should successfully upgrade to HTTP/3 (QUIC) using Alt-Svc", function()
-	 ls=require("lsleep")
-	 local temp_altsvc = os.tmpname()
-	 finally(function()
-	       os.remove(temp_altsvc)
-	 end)
-	 
+   it("should connect with HTTP/3 (QUIC)", function()
 	 local e = curl.easy({
-	       -- url             = "https://www.google.com",
-	       url             = "https://cloudflare-quic.com",
-	       -- Force HTTP/3 or allow upgrade
-	       http_version    = curl.HTTP_VERSION_3ONLY,
-	       ssl_options     = curl.SSLOPT_NATIVE_CA,
-	       nobody          = true, -- We only need the headers/connection info
-	       -- Enable Alt-Svc caching to remember the H3 endpoint
-	       altsvc          = temp_altsvc, 
-	       timeout         = 15,
+	       url          = "https://cloudflare-quic.com",
+	       -- No fallback to an older version
+	       http_version = curl.HTTP_VERSION_3ONLY,
+	       ssl_options  = curl.SSLOPT_NATIVE_CA,
+	       nobody       = true, -- We only need the headers/connection info
+	       timeout      = 15,
 	 })
+	 local ok, err = pcall(function() e:perform() end)
+	 local version = e:getinfo(curl.INFO_HTTP_VERSION)
+	 local status  = e:getinfo(curl.INFO_RESPONSE_CODE)
+	 e:close()
 
-	 local version, status, last_ok, last_err = 0, 0, false, ""
-	 
-	 -- Give libcurl up to 4 attempts to utilize the H3 cache
-	 for i = 1, 4 do
-	    last_ok, last_err = pcall(function() e:perform() end)
-	    version = e:getinfo(curl.INFO_HTTP_VERSION)
-	    status  = e:getinfo(curl.INFO_RESPONSE_CODE)
-    
-	    if version == 4 then break end
-	    if i < 4 then ls.sleep(1) end 
+	 if err == curl.error(curl.ERROR_EASY, curl.E_COULDNT_CONNECT)
+	    or err == curl.error(curl.ERROR_EASY, curl.E_QUIC_CONNECT_ERROR)
+	    or err == curl.error(curl.ERROR_EASY, curl.E_OPERATION_TIMEDOUT)
+	 then
+	    -- Many networks and firewalls block QUIC (UDP port 443)
+	    pending("No HTTP/3 (QUIC) connection: " .. tostring(err))
 	 end
-
-	 assert.is_true(last_ok, "HTTP request failed: " .. tostring(last_err))
-	 assert.equal(200, status, "Server returned status " .. tostring(status))
-	 if version < 4 then
-	    -- Mark the test as "pending" instead of "failed"
-	    pending("HTTP/3 (QUIC) may be blocked by the local network or firewall. Skipping test.")
-	 else
-	    assert.equal(4, version, "Connection did not use HTTP/3 (QUIC) after 4 attempts")
-	 end
-   end)   
+	 assert.is_true(ok, "HTTP request failed: " .. tostring(err))
+	 assert.equal(200, status)
+	 assert.equal(curl.HTTP_VERSION_3, version)
+   end)
 end)
 
 describe("Advanced Concurrency (Multi-Handle)", function()

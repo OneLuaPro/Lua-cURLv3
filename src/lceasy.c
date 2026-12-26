@@ -2182,6 +2182,7 @@ static int lcurl_easy_setopt(lua_State *L){
   lua_remove(L, 2);
 
 #define OPT_ENTRY(l, N, T, S, D) case CURLOPT_##N: return lcurl_easy_set_##N(L);
+#define OPT_ALIAS(l, N, T, S, D)
   switch(opt){
     #include "lcopteasy.h"
     OPT_ENTRY(postfields,        POSTFIELDS,       TTT, 0, 0)
@@ -2219,6 +2220,7 @@ static int lcurl_easy_setopt(lua_State *L){
   OPT_ENTRY(hstswritefunction,   HSTSWRITEFUNCTION,TTT, 0, 0)
 #endif
   }
+#undef OPT_ALIAS
 #undef OPT_ENTRY
 
   return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, LCURL_E_UNKNOWN_OPTION);
@@ -2232,6 +2234,7 @@ static int lcurl_easy_unsetopt(lua_State *L){
   lua_remove(L, 2);
 
 #define OPT_ENTRY(l, N, T, S, D) case CURLOPT_##N: return lcurl_easy_unset_##N(L);
+#define OPT_ALIAS(l, N, T, S, D)
   switch(opt){
     #include "lcopteasy.h"
     OPT_ENTRY(postfields,        POSTFIELDS,       TTT, 0, 0)
@@ -2269,6 +2272,7 @@ static int lcurl_easy_unsetopt(lua_State *L){
   OPT_ENTRY(hstswritefunction,   HSTSWRITEFUNCTION,TTT, 0, 0)
 #endif
   }
+#undef OPT_ALIAS
 #undef OPT_ENTRY
 
   return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_EASY, LCURL_E_UNKNOWN_OPTION);

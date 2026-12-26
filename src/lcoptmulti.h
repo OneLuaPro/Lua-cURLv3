@@ -15,3 +15,12 @@ OPT_ENTRY(max_total_connections,       MAX_TOTAL_CONNECTIONS,         LNG,     0
 #if LCURL_CURL_VER_GE(7,67,0)
 OPT_ENTRY(max_concurrent_streams,       MAX_CONCURRENT_STREAMS,         LNG,     0 )
 #endif
+
+#if LCURL_CURL_VER_GE(8,16,0)
+OPT_ENTRY(network_changed,             NETWORK_CHANGED,               LNG,     0 )
+#endif
+
+#if LCURL_CURL_VER_GE(8,20,0)
+OPT_ENTRY(quick_exit,                  QUICK_EXIT,                    LNG,     0 )
+OPT_ENTRY(resolve_threads_max,         RESOLVE_THREADS_MAX,           LNG,     0 )
+#endif

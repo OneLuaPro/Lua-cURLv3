@@ -44,6 +44,17 @@ FLG_ENTRY(AUTH_GSSAPI                     )
 #if LCURL_CURL_VER_GE(7,61,0)
 FLG_ENTRY(AUTH_BEARER                     )
 #endif
+#if LCURL_CURL_VER_GE(7,75,0)
+FLG_ENTRY(AUTH_AWS_SIGV4                  )
+#endif
+#if LCURL_CURL_VER_GE(8,22,0)
+FLG_ENTRY(AUTH_HTTPSIG                    )
+
+/* parameter for the CURLOPT_HTTPSIG_ALGORITHM option */
+FLG_ENTRY(HTTPSIG_NONE                    )
+FLG_ENTRY(HTTPSIG_ED25519                 )
+FLG_ENTRY(HTTPSIG_HMAC_SHA256             )
+#endif
 
 #ifdef CURLSSH_AUTH_ANY
 FLG_ENTRY(SSH_AUTH_ANY                    )
@@ -104,6 +115,12 @@ FLG_ENTRY(SSLOPT_REVOKE_BEST_EFFORT       )
 #endif
 #ifdef CURLSSLOPT_NATIVE_CA
 FLG_ENTRY(SSLOPT_NATIVE_CA                )
+#endif
+#ifdef CURLSSLOPT_AUTO_CLIENT_CERT
+FLG_ENTRY(SSLOPT_AUTO_CLIENT_CERT         )
+#endif
+#ifdef CURLSSLOPT_EARLYDATA
+FLG_ENTRY(SSLOPT_EARLYDATA                )
 #endif
 
 /* parameter for the CURLOPT_FTP_SSL_CCC option */
@@ -189,6 +206,9 @@ FLG_ENTRY(PROTO_RTMPTS                    )
 #ifdef CURLPROTO_GOPHER
 FLG_ENTRY(PROTO_GOPHER                    )
 #endif
+#ifdef CURLPROTO_GOPHERS
+FLG_ENTRY(PROTO_GOPHERS                   )
+#endif
 #ifdef CURLPROTO_SMB
 FLG_ENTRY(PROTO_SMB                       )
 #endif
@@ -208,6 +228,12 @@ FLG_ENTRY(PROXY_SOCKS4A                   ) /* added in 7.18.0 */
 FLG_ENTRY(PROXY_SOCKS5_HOSTNAME           ) /* added in 7.18.0 */
 #if LCURL_CURL_VER_GE(7,52,0)
 FLG_ENTRY(PROXY_HTTPS                     )
+#endif
+#if LCURL_CURL_VER_GE(8,1,0)
+FLG_ENTRY(PROXY_HTTPS2                    )
+#endif
+#if LCURL_CURL_VER_GE(8,21,0)
+FLG_ENTRY(PROXY_HTTPS3                    )
 #endif
 
 FLG_ENTRY(PAUSE_ALL                       ) /* added in 7.18.0 */
@@ -274,10 +300,51 @@ FLG_ENTRY(OT_FUNCTION)
 FLG_ENTRY(OT_FLAG_ALIAS)
 #endif
 
-#if LCURL_CURL_VER_GE(7,74,0) && LCURL_USE_HSTS
+#if LCURL_CURL_VER_GE(7,77,0) || (LCURL_CURL_VER_GE(7,74,0) && LCURL_USE_HSTS)
 FLG_ENTRY(HSTS_ENABLE)
 FLG_ENTRY(HSTS_READONLYFILE)
+#endif
+
+#if LCURL_CURL_VER_GE(7,74,0) && LCURL_USE_HSTS
 FLG_ENTRY(STS_OK)
 FLG_ENTRY(STS_DONE)
 FLG_ENTRY(STS_FAIL)
+#endif
+
+/* parameter for the CURLOPT_MIME_OPTIONS option */
+#ifdef CURLMIMEOPT_FORMESCAPE
+FLG_ENTRY(MIMEOPT_FORMESCAPE)
+#endif
+
+/* parameter for the CURLOPT_WS_OPTIONS option */
+#ifdef CURLWS_RAW_MODE
+FLG_ENTRY(WS_RAW_MODE)
+#endif
+#ifdef CURLWS_NOAUTOPONG
+FLG_ENTRY(WS_NOAUTOPONG)
+#endif
+
+/* parameter for the CURLOPT_FOLLOWLOCATION option */
+#ifdef CURLFOLLOW_ALL
+FLG_ENTRY(FOLLOW_ALL)
+FLG_ENTRY(FOLLOW_OBEYCODE)
+FLG_ENTRY(FOLLOW_FIRSTONLY)
+#endif
+
+/* parameter for the CURLOPT_UPLOAD_FLAGS option */
+#ifdef CURLULFLAG_SEEN
+FLG_ENTRY(ULFLAG_ANSWERED)
+FLG_ENTRY(ULFLAG_DELETED)
+FLG_ENTRY(ULFLAG_DRAFT)
+FLG_ENTRY(ULFLAG_FLAGGED)
+FLG_ENTRY(ULFLAG_SEEN)
+#endif
+
+/* parameter for the CURLMOPT_NETWORK_CHANGED option */
+#ifdef CURLMNWC_CLEAR_CONNS
+FLG_ENTRY(MNWC_CLEAR_CONNS)
+FLG_ENTRY(MNWC_CLEAR_DNS)
+#endif
+#ifdef CURLMNWC_CLEAR_ALL
+FLG_ENTRY(MNWC_CLEAR_ALL)
 #endif

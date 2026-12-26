@@ -15,6 +15,12 @@ FLG_ENTRY( LOCK_DATA_COOKIE                  )
 FLG_ENTRY( LOCK_DATA_DNS                     )
 FLG_ENTRY( LOCK_DATA_SSL_SESSION             )
 FLG_ENTRY( LOCK_DATA_CONNECT                 )
+#if LCURL_CURL_VER_GE(7,61,0)
+FLG_ENTRY( LOCK_DATA_PSL                     )
+#endif
+#if LCURL_CURL_VER_GE(7,88,0)
+FLG_ENTRY( LOCK_DATA_HSTS                    )
+#endif
 
 #ifdef OPT_ENTRY_IS_NULL
 #  undef OPT_ENTRY

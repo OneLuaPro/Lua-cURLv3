@@ -9,7 +9,9 @@ ENTRY_PART(scheme,        UPART_SCHEME   , CURLUE_NO_SCHEME       )
 ENTRY_PART(url,           UPART_URL      , CURLUE_OK              )
 ENTRY_PART(user,          UPART_USER     , CURLUE_NO_USER         )
 
-#if LCURL_CURL_VER_GE(7,65,0)
+#if LCURL_CURL_VER_GE(7,81,0)
+ENTRY_PART(zoneid,        UPART_ZONEID   , CURLUE_NO_ZONEID       )
+#elif LCURL_CURL_VER_GE(7,65,0)
 ENTRY_PART(zoneid,        UPART_ZONEID   , CURLUE_UNKNOWN_PART    )
 #endif
 
@@ -26,4 +28,20 @@ ENTRY_FLAG(GUESS_SCHEME        )
 
 #if LCURL_CURL_VER_GE(7,67,0)
 ENTRY_FLAG(NO_AUTHORITY        )
+#endif
+
+#if LCURL_CURL_VER_GE(7,78,0)
+ENTRY_FLAG(ALLOW_SPACE         )
+#endif
+#if LCURL_CURL_VER_GE(7,88,0)
+ENTRY_FLAG(PUNYCODE            )
+#endif
+#if LCURL_CURL_VER_GE(8,3,0)
+ENTRY_FLAG(PUNY2IDN            )
+#endif
+#if LCURL_CURL_VER_GE(8,8,0)
+ENTRY_FLAG(GET_EMPTY           )
+#endif
+#if LCURL_CURL_VER_GE(8,9,0)
+ENTRY_FLAG(NO_GUESS_SCHEME     )
 #endif

@@ -144,3 +144,15 @@ ERR_ENTRY ( QUIC_CONNECT_ERROR       )
 #if LCURL_CURL_VER_GE(7,73,0)
 ERR_ENTRY ( PROXY                    )
 #endif
+#if LCURL_CURL_VER_GE(7,77,0)
+ERR_ENTRY ( SSL_CLIENTCERT           )
+#endif
+#if LCURL_CURL_VER_GE(7,84,0)
+ERR_ENTRY ( UNRECOVERABLE_POLL       )
+#endif
+#if LCURL_CURL_VER_GE(8,6,0)
+ERR_ENTRY ( TOO_LARGE                )
+#endif
+#if LCURL_CURL_VER_GE(8,8,0)
+ERR_ENTRY ( ECH_REQUIRED             )
+#endif

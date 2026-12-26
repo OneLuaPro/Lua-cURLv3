@@ -429,14 +429,22 @@ static int lcurl_multi_socket_action(lua_State *L){
 static int lcurl_opt_set_long_(lua_State *L, int opt){
   lcurl_multi_t *p = lcurl_getmulti(L);
   long val; CURLMcode code;
+  lua_State *curL;
 
   if(lua_isboolean(L, 2)) val = lua_toboolean(L, 2);
   else{
     luaL_argcheck(L, lua_type(L, 2) == LUA_TNUMBER, 2, "number or boolean expected");
     val = luaL_checklong(L, 2);
   }
-  
+
+  // `network_changed` may close connections
+  curL = p->L; lcurl__multi_assign_lua(L, p, L, 1);
   code = curl_multi_setopt(p->curl, opt, val);
+#ifndef LCURL_RESET_NULL_LUA
+  if(curL != NULL)
+#endif
+  lcurl__multi_assign_lua(L, p, curL, 1);
+
   if(code != CURLM_OK){
     return lcurl_fail_ex(L, p->err_mode, LCURL_ERROR_MULTI, code);
   }

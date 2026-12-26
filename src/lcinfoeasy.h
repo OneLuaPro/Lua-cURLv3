@@ -89,6 +89,45 @@ OPT_ENTRY(effective_method,         EFFECTIVE_METHOD,        STR, 0)
 OPT_ENTRY(proxy_error,              PROXY_ERROR,             LNG, 0)
 #endif
 
+#if LCURL_CURL_VER_GE(7,76,0)
+OPT_ENTRY(referer,                  REFERER,                 STR, 0)
+#endif
+
+#if LCURL_CURL_VER_GE(7,84,0)
+OPT_ENTRY(cainfo,                   CAINFO,                  STR, 0)
+OPT_ENTRY(capath,                   CAPATH,                  STR, 0)
+#endif
+
+#if LCURL_CURL_VER_GE(8,2,0)
+OPT_ENTRY(xfer_id,                  XFER_ID,                 OFF, 0)
+OPT_ENTRY(conn_id,                  CONN_ID,                 OFF, 0)
+#endif
+
+#if LCURL_CURL_VER_GE(8,6,0)
+OPT_ENTRY(queue_time_t,             QUEUE_TIME_T,            OFF, 0)
+#endif
+
+#if LCURL_CURL_VER_GE(8,7,0)
+OPT_ENTRY(used_proxy,               USED_PROXY,              LNG, 0)
+#endif
+
+#if LCURL_CURL_VER_GE(8,10,0)
+OPT_ENTRY(posttransfer_time_t,      POSTTRANSFER_TIME_T,     OFF, 0)
+#endif
+
+#if LCURL_CURL_VER_GE(8,11,0)
+OPT_ENTRY(earlydata_sent_t,         EARLYDATA_SENT_T,        OFF, 0)
+#endif
+
+#if LCURL_CURL_VER_GE(8,12,0)
+OPT_ENTRY(httpauth_used,            HTTPAUTH_USED,           LNG, 0)
+OPT_ENTRY(proxyauth_used,           PROXYAUTH_USED,          LNG, 0)
+#endif
+
+#if LCURL_CURL_VER_GE(8,20,0)
+OPT_ENTRY(size_delivered,           SIZE_DELIVERED,          OFF, 0)
+#endif
+
 // OPT_ENTRY( PRIVATE,                 void     ) 
 // OPT_ENTRY( TLS_SSL_PTR,             struct curl_tlssessioninfo **
 // OPT_ENTRY( TLS_SESSION,             struct curl_tlssessioninfo *

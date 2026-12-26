@@ -252,6 +252,14 @@ function close() end
 --
 -- Options with `_BLOB` in their name take the data itself as a string.
 --
+-- The names are those of libcurl without the prefix, `CURLOPT_AWS_SIGV4` is
+-- `curl.OPT_AWS_SIGV4`, `setopt_aws_sigv4` and `aws_sigv4` in a table. An
+-- option that needs a newer libcurl than the one of this module does not
+-- exist. One that libcurl was built without raises an error.
+--
+-- `protocols_str` and `redir_protocols_str` name the allowed protocols and
+-- replace the older numbers `protocols` and `redir_protocols`.
+--
 -- @tparam number|table opt one of `curl.OPT_XXX` constant or options table
 -- @param ... value
 -- @treturn easy self
@@ -264,11 +272,15 @@ function close() end
 -- )
 --c:setopt{
 --   url = 'http://example.com',
+--   protocols_str = 'http,https',
 --   [curl.OPT_VERBOSE] = true,
 -- }
 function setopt() end
 
 --- Reset option to default value.
+--
+-- The value is the default of libcurl. For `redir_protocols` this means that
+-- a redirect leads to HTTP, HTTPS, FTP and FTPS only, never to a local file.
 --
 -- @tparam number opt one of `curl.OPT_XXX` constant or options table
 -- @treturn easy self

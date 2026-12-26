@@ -16,9 +16,20 @@
 #  define OPT_ENTRY_IS_NULL
 #endif
 
+/* A second name for the same option. It has to be empty in a `switch`. */
+#ifndef OPT_ALIAS
+#  define OPT_ALIAS(a,b,c,d,e) OPT_ENTRY(a,b,c,d,e)
+#  define OPT_ALIAS_IS_NULL
+#endif
+
 #ifndef FLG_ENTRY
 #  define FLG_ENTRY(a)
 #  define FLG_ENTRY_IS_NULL
+#endif
+
+#ifndef LCURL_PROTO_REDIR
+/* libcurl uses this default since 7.65.2. It never was safe to allow all. */
+#  define LCURL_PROTO_REDIR (CURLPROTO_HTTP | CURLPROTO_HTTPS | CURLPROTO_FTP | CURLPROTO_FTPS)
 #endif
 
 #ifndef LCURL_DEFAULT_VALUE
@@ -40,6 +51,11 @@
 #ifdef TCP_KEEPINTVL
 #  define LCURL__TCP_KEEPINTVL TCP_KEEPINTVL
 #  undef TCP_KEEPINTVL
+#endif
+
+#ifdef TCP_KEEPCNT
+#  define LCURL__TCP_KEEPCNT TCP_KEEPCNT
+#  undef TCP_KEEPCNT
 #endif
 
 #ifdef TCP_NODELAY
@@ -76,7 +92,7 @@ OPT_ENTRY( url,                    URL,                      STR, LCURL_STORE_ST
 OPT_ENTRY( failonerror,            FAILONERROR,              LNG, 0,                  LCURL_DEFAULT_VALUE )
 
 OPT_ENTRY( protocols,              PROTOCOLS,                LNG, 0,                  CURLPROTO_ALL )
-OPT_ENTRY( redir_protocols,        REDIR_PROTOCOLS,          LNG, 0,                  CURLPROTO_ALL ) /*! @fixme All protocols except for FILE and SCP */
+OPT_ENTRY( redir_protocols,        REDIR_PROTOCOLS,          LNG, 0,                  LCURL_PROTO_REDIR )
 OPT_ENTRY( proxy,                  PROXY,                    STR, LCURL_STORE_STRING, LCURL_DEFAULT_VALUE )
 OPT_ENTRY( proxyport,              PROXYPORT,                LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( proxytype,              PROXYTYPE,                LNG, 0,                  CURLPROXY_HTTP )
@@ -98,12 +114,16 @@ OPT_ENTRY( dns_servers,            DNS_SERVERS,              STR, LCURL_STORE_ST
 #endif
 OPT_ENTRY( buffersize,             BUFFERSIZE,               LNG, 0,                  CURL_MAX_WRITE_SIZE )
 OPT_ENTRY( port,                   PORT,                     LNG, 0,                  LCURL_DEFAULT_VALUE )
+#if LCURL_CURL_VER_GE(7,50,2)
+OPT_ENTRY( tcp_nodelay,            TCP_NODELAY,              LNG, 0,                  1 )
+#else
 OPT_ENTRY( tcp_nodelay,            TCP_NODELAY,              LNG, 0,                  LCURL_DEFAULT_VALUE )
+#endif
 OPT_ENTRY( address_scope,          ADDRESS_SCOPE,            LNG, 0,                  LCURL_DEFAULT_VALUE )
 #if LCURL_CURL_VER_GE(7,25,0)
 OPT_ENTRY( tcp_keepalive,          TCP_KEEPALIVE,            LNG, 0,                  LCURL_DEFAULT_VALUE )
-OPT_ENTRY( tcp_keepidle,           TCP_KEEPIDLE,             LNG, 0,                  LCURL_DEFAULT_VALUE ) /*! @check doc says nothing */
-OPT_ENTRY( tcp_keepintvl,          TCP_KEEPINTVL,            LNG, 0,                  LCURL_DEFAULT_VALUE ) /*! @check doc says nothing */
+OPT_ENTRY( tcp_keepidle,           TCP_KEEPIDLE,             LNG, 0,                  60 )
+OPT_ENTRY( tcp_keepintvl,          TCP_KEEPINTVL,            LNG, 0,                  60 )
 #endif
 
 OPT_ENTRY( netrc,                  NETRC,                    LNG, 0,                  CURL_NETRC_IGNORED )
@@ -138,14 +158,22 @@ OPT_ENTRY( transfer_encoding,      TRANSFER_ENCODING,        LNG, 0,            
 #endif
 OPT_ENTRY( followlocation,         FOLLOWLOCATION,           LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( unrestricted_auth,      UNRESTRICTED_AUTH,        LNG, 0,                  LCURL_DEFAULT_VALUE )
+#if LCURL_CURL_VER_GE(8,3,0)
+OPT_ENTRY( maxredirs,              MAXREDIRS,                LNG, 0,                  30 )
+#else
 OPT_ENTRY( maxredirs,              MAXREDIRS,                LNG, 0,                  -1 )
+#endif
 OPT_ENTRY( postredir,              POSTREDIR,                LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( put,                    PUT,                      LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( post,                   POST,                     LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( referer,                REFERER,                  STR, LCURL_STORE_STRING, LCURL_DEFAULT_VALUE )
 OPT_ENTRY( useragent,              USERAGENT,                STR, LCURL_STORE_STRING, LCURL_DEFAULT_VALUE )
 #if LCURL_CURL_VER_GE(7,37,0)
+#if LCURL_CURL_VER_GE(7,42,1)
+OPT_ENTRY( headeropt,              HEADEROPT,                LNG, 0,                  CURLHEADER_SEPARATE )
+#else
 OPT_ENTRY( headeropt,              HEADEROPT,                LNG, 0,                  CURLHEADER_UNIFIED )
+#endif
 #endif
 OPT_ENTRY( httpheader,             HTTPHEADER,               LST, 0,                  LCURL_DEFAULT_VALUE )
 #if LCURL_CURL_VER_GE(7,37,0)
@@ -182,7 +210,7 @@ OPT_ENTRY( postquote,               POSTQUOTE,               LST, 0,            
 OPT_ENTRY( prequote,                PREQUOTE,                STR, LCURL_STORE_STRING, LCURL_DEFAULT_VALUE )
 OPT_ENTRY( dirlistonly,             DIRLISTONLY,             LNG, 0,                  LCURL_DEFAULT_VALUE )
 OPT_ENTRY( append,                  APPEND,                  LNG, 0,                  LCURL_DEFAULT_VALUE )
-OPT_ENTRY( ftp_use_eprt,            FTP_USE_EPRT,            LNG, 0,                  LCURL_DEFAULT_VALUE )/*! @check doc says nothing */
+OPT_ENTRY( ftp_use_eprt,            FTP_USE_EPRT,            LNG, 0,                  1 )
 OPT_ENTRY( ftp_use_epsv,            FTP_USE_EPSV,            LNG, 0,                  1 )
 #if LCURL_CURL_VER_GE(7,20,0)
 OPT_ENTRY( ftp_use_pret,            FTP_USE_PRET,            LNG, 0,                  LCURL_DEFAULT_VALUE )
@@ -190,7 +218,11 @@ OPT_ENTRY( ftp_use_pret,            FTP_USE_PRET,            LNG, 0,            
 OPT_ENTRY( ftp_create_missing_dirs, FTP_CREATE_MISSING_DIRS, LNG, 0,                  CURLFTP_CREATE_DIR_NONE )
 OPT_ENTRY( ftp_response_timeout,    FTP_RESPONSE_TIMEOUT,    LNG, 0,                  LCURL_DEFAULT_VALUE ) /*! @fixme doc says `None` */
 OPT_ENTRY( ftp_alternative_to_user, FTP_ALTERNATIVE_TO_USER, STR, LCURL_STORE_STRING, LCURL_DEFAULT_VALUE )
+#if LCURL_CURL_VER_GE(7,74,0)
+OPT_ENTRY( ftp_skip_pasv_ip,        FTP_SKIP_PASV_IP,        LNG, 0,                  1 )
+#else
 OPT_ENTRY( ftp_skip_pasv_ip,        FTP_SKIP_PASV_IP,        LNG, 0,                  LCURL_DEFAULT_VALUE )
+#endif
 OPT_ENTRY( ftpsslauth,              FTPSSLAUTH,              LNG, 0,                  CURLFTPAUTH_DEFAULT )
 OPT_ENTRY( ftp_ssl_ccc,             FTP_SSL_CCC,             LNG, 0,                  CURLFTPSSL_CCC_NONE )
 OPT_ENTRY( ftp_account,             FTP_ACCOUNT,             STR, LCURL_STORE_STRING, LCURL_DEFAULT_VALUE )
@@ -237,7 +269,7 @@ OPT_ENTRY( dns_local_ip6,           DNS_LOCAL_IP6,           STR, LCURL_STORE_ST
 OPT_ENTRY( accepttimeout_ms,        ACCEPTTIMEOUT_MS,        LNG, 0,                  60000 )
 #endif
 
-OPT_ENTRY( ssh_auth_types,          SSH_AUTH_TYPES,          LNG, 0,                  LCURL_DEFAULT_VALUE) /*! @fixme doc says `None` */
+OPT_ENTRY( ssh_auth_types,          SSH_AUTH_TYPES,          LNG, 0,                  CURLSSH_AUTH_DEFAULT)
 OPT_ENTRY( ssh_host_public_key_md5, SSH_HOST_PUBLIC_KEY_MD5, STR, 0,                  LCURL_DEFAULT_VALUE)
 OPT_ENTRY( ssh_public_keyfile,      SSH_PUBLIC_KEYFILE,      STR, 0,                  LCURL_DEFAULT_VALUE)
 OPT_ENTRY( ssh_private_keyfile,     SSH_PRIVATE_KEYFILE,     STR, 0,                  LCURL_DEFAULT_VALUE)
@@ -335,6 +367,26 @@ FLG_ENTRY( HTTP_VERSION_2_PRIOR_KNOWLEDGE )
 #if LCURL_CURL_VER_GE(7,66,0)
 FLG_ENTRY( HTTP_VERSION_3 )
 #endif
+#if LCURL_CURL_VER_GE(7,88,0)
+FLG_ENTRY( HTTP_VERSION_3ONLY )
+#endif
+
+FLG_ENTRY( NETRC_IGNORED      ) /*7.9.8*/
+FLG_ENTRY( NETRC_OPTIONAL     ) /*7.9.8*/
+FLG_ENTRY( NETRC_REQUIRED     ) /*7.9.8*/
+
+FLG_ENTRY( TIMECOND_NONE         ) /*7.9.7*/
+FLG_ENTRY( TIMECOND_IFMODSINCE   ) /*7.9.7*/
+FLG_ENTRY( TIMECOND_IFUNMODSINCE ) /*7.9.7*/
+FLG_ENTRY( TIMECOND_LASTMOD      ) /*7.9.7*/
+
+FLG_ENTRY( REDIR_GET_ALL      ) /*7.19.1*/
+FLG_ENTRY( REDIR_POST_301     ) /*7.19.1*/
+FLG_ENTRY( REDIR_POST_302     ) /*7.19.1*/
+#if LCURL_CURL_VER_GE(7,26,0)
+FLG_ENTRY( REDIR_POST_303     )
+#endif
+FLG_ENTRY( REDIR_POST_ALL     ) /*7.19.1*/
 
 FLG_ENTRY( READFUNC_PAUSE     ) /*7.18.0*/
 FLG_ENTRY( WRITEFUNC_PAUSE    ) /*7.18.0*/
@@ -390,7 +442,7 @@ OPT_ENTRY( pipewait,           PIPEWAIT,           LNG, 0,                  LCUR
 OPT_ENTRY( default_protocol,   DEFAULT_PROTOCOL,   STR, 0,                  LCURL_DEFAULT_VALUE )
 #endif
 #if LCURL_CURL_VER_GE(7,46,0)
-OPT_ENTRY( stream_weight,      STREAM_WEIGHT,      LNG, 0,                  LCURL_DEFAULT_VALUE )
+OPT_ENTRY( stream_weight,      STREAM_WEIGHT,      LNG, 0,                  16 )
 #endif
 #if LCURL_CURL_VER_GE(7,48,0)
 OPT_ENTRY( tftp_no_options,    TFTP_NO_OPTIONS,    LNG, 0,                  LCURL_DEFAULT_VALUE )
@@ -434,7 +486,7 @@ OPT_ENTRY( suppress_connect_headers, SUPPRESS_CONNECT_HEADERS, LNG, 0, LCURL_DEF
 
 #if LCURL_CURL_VER_GE(7,55,0)
 OPT_ENTRY( request_target,           REQUEST_TARGET,           STR, 0, LCURL_DEFAULT_VALUE)
-OPT_ENTRY( socks5_auth,              SOCKS5_AUTH,              LNG, 0, LCURL_DEFAULT_VALUE)
+OPT_ENTRY( socks5_auth,              SOCKS5_AUTH,              LNG, 0, CURLAUTH_BASIC | CURLAUTH_GSSAPI)
 #endif
 
 #if LCURL_CURL_VER_GE(7,56,0)
@@ -474,7 +526,7 @@ OPT_ENTRY(altsvc_ctrl,              ALTSVC_CTRL,              LNG, 0, 0)
 #endif
 
 #if LCURL_CURL_VER_GE(7,65,0)
-OPT_ENTRY(maxage_conn,              MAXAGE_CONN,              LNG, 0, LCURL_DEFAULT_VALUE)
+OPT_ENTRY(maxage_conn,              MAXAGE_CONN,              LNG, 0, 118)
 #endif
 
 #if LCURL_CURL_VER_GE(7,66,0)
@@ -486,7 +538,7 @@ FLG_ENTRY( PROGRESSFUNC_CONTINUE )
 #endif
 
 #if LCURL_CURL_VER_GE(7,69,0)
-OPT_ENTRY(mail_rcpt_alllowfails,   MAIL_RCPT_ALLLOWFAILS,     LNG, 0, 1)
+OPT_ENTRY(mail_rcpt_alllowfails,   MAIL_RCPT_ALLLOWFAILS,     LNG, 0, LCURL_DEFAULT_VALUE)
 #endif
 
 #if LCURL_CURL_VER_GE(7,71,0)
@@ -504,9 +556,92 @@ OPT_ENTRY(proxy_issuercert_blob, PROXY_ISSUERCERT_BLOB, BLB, 0, 0)
 OPT_ENTRY(ssl_ec_curves,      SSL_EC_CURVES,      STR, 0, LCURL_DEFAULT_VALUE)
 #endif
 
-#if LCURL_CURL_VER_GE(7,74,0) && LCURL_USE_HSTS
+/* no longer experimental since 7.77.0 */
+#if LCURL_CURL_VER_GE(7,77,0) || (LCURL_CURL_VER_GE(7,74,0) && LCURL_USE_HSTS)
 OPT_ENTRY(hsts_ctrl,          HSTS_CTRL,          LNG, 0, 0)
 OPT_ENTRY(hsts,               HSTS,               STR, 0, LCURL_DEFAULT_VALUE)
+#endif
+
+#if LCURL_CURL_VER_GE(7,75,0)
+OPT_ENTRY( aws_sigv4,                   AWS_SIGV4,                   STR, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(7,76,0)
+OPT_ENTRY( doh_ssl_verifypeer,          DOH_SSL_VERIFYPEER,          LNG, 0, 1 )
+OPT_ENTRY( doh_ssl_verifyhost,          DOH_SSL_VERIFYHOST,          LNG, 0, 2 )
+OPT_ENTRY( doh_ssl_verifystatus,        DOH_SSL_VERIFYSTATUS,        LNG, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(7,77,0)
+OPT_ENTRY( cainfo_blob,                 CAINFO_BLOB,                 BLB, 0, 0 )
+OPT_ENTRY( proxy_cainfo_blob,           PROXY_CAINFO_BLOB,           BLB, 0, 0 )
+#endif
+
+#if LCURL_CURL_VER_GE(7,80,0)
+#if LCURL_CURL_VER_GE(8,17,0)
+OPT_ENTRY( maxlifetime_conn,            MAXLIFETIME_CONN,            LNG, 0, 24 * 60 * 60 )
+#else
+OPT_ENTRY( maxlifetime_conn,            MAXLIFETIME_CONN,            LNG, 0, LCURL_DEFAULT_VALUE )
+#endif
+OPT_ENTRY( ssh_host_public_key_sha256,  SSH_HOST_PUBLIC_KEY_SHA256,  STR, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(7,81,0)
+OPT_ENTRY( mime_options,                MIME_OPTIONS,                LNG, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(7,85,0)
+/* NULL is the default of libcurl, for redirects it is HTTP, HTTPS, FTP and FTPS */
+OPT_ENTRY( protocols_str,               PROTOCOLS_STR,               STR, 0, LCURL_DEFAULT_VALUE )
+OPT_ENTRY( redir_protocols_str,         REDIR_PROTOCOLS_STR,         STR, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(7,86,0)
+OPT_ENTRY( ws_options,                  WS_OPTIONS,                  LNG, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(7,87,0)
+OPT_ENTRY( ca_cache_timeout,            CA_CACHE_TIMEOUT,            LNG, 0, 24 * 60 * 60 )
+OPT_ENTRY( quick_exit,                  QUICK_EXIT,                  LNG, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(8,2,0)
+OPT_ENTRY( haproxy_client_ip,           HAPROXY_CLIENT_IP,           STR, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(8,6,0)
+OPT_ENTRY( server_response_timeout_ms,  SERVER_RESPONSE_TIMEOUT_MS,  LNG, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(8,8,0)
+OPT_ENTRY( ech,                         ECH,                         STR, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(8,9,0)
+OPT_ENTRY( tcp_keepcnt,                 TCP_KEEPCNT,                 LNG, 0, 9 )
+#endif
+
+#if LCURL_CURL_VER_GE(8,13,0)
+OPT_ENTRY( upload_flags,                UPLOAD_FLAGS,                LNG, 0, CURLULFLAG_SEEN )
+#endif
+
+#if LCURL_CURL_VER_GE(8,14,0)
+OPT_ENTRY( ssl_signature_algorithms,    SSL_SIGNATURE_ALGORITHMS,    STR, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+#if LCURL_CURL_VER_GE(8,22,0)
+OPT_ENTRY( httpsig_algorithm,           HTTPSIG_ALGORITHM,           LNG, 0, CURLHTTPSIG_NONE )
+OPT_ENTRY( httpsig_key,                 HTTPSIG_KEY,                 STR, 0, LCURL_DEFAULT_VALUE )
+OPT_ENTRY( httpsig_keyid,               HTTPSIG_KEYID,               STR, 0, LCURL_DEFAULT_VALUE )
+OPT_ENTRY( httpsig_headers,             HTTPSIG_HEADERS,             STR, 0, LCURL_DEFAULT_VALUE )
+#endif
+
+/* Other names of options above. They have the same number. */
+#if LCURL_CURL_VER_GE(7,20,0)
+OPT_ALIAS( server_response_timeout,     SERVER_RESPONSE_TIMEOUT,     LNG, 0, LCURL_DEFAULT_VALUE )
+#endif
+#if LCURL_CURL_VER_GE(8,2,0)
+OPT_ALIAS( mail_rcpt_allowfails,        MAIL_RCPT_ALLOWFAILS,        LNG, 0, LCURL_DEFAULT_VALUE )
 #endif
 
 //{ Restore system macros
@@ -524,6 +659,11 @@ OPT_ENTRY(hsts,               HSTS,               STR, 0, LCURL_DEFAULT_VALUE)
 #ifdef LCURL__TCP_KEEPINTVL
 #  define TCP_KEEPINTVL LCURL__TCP_KEEPINTVL
 #  undef LCURL__TCP_KEEPINTVL
+#endif
+
+#ifdef LCURL__TCP_KEEPCNT
+#  define TCP_KEEPCNT LCURL__TCP_KEEPCNT
+#  undef LCURL__TCP_KEEPCNT
 #endif
 
 #ifdef LCURL__TCP_NODELAY
@@ -547,6 +687,11 @@ OPT_ENTRY(hsts,               HSTS,               STR, 0, LCURL_DEFAULT_VALUE)
 #endif
 
 //}
+
+#ifdef OPT_ALIAS_IS_NULL
+#  undef OPT_ALIAS
+#  undef OPT_ALIAS_IS_NULL
+#endif
 
 #ifdef OPT_ENTRY_IS_NULL
 #  undef OPT_ENTRY

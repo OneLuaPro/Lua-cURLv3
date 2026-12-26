@@ -309,6 +309,11 @@ static const lcurl_const_t lcurl_error_codes[] = {
   { "E_WEIRD_SERVER_REPLY", CURLE_FTP_WEIRD_SERVER_REPLY },
 #endif
 
+/* new name of CURLE_TELNET_OPTION_SYNTAX, err:name() still returns the old one */
+#if LCURL_CURL_VER_GE(7,78,0)
+  { "E_SETOPT_OPTION_SYNTAX", CURLE_SETOPT_OPTION_SYNTAX },
+#endif
+
 #define ERR_ENTRY(N) { "E_MULTI_"#N, CURLM_##N },
 #include "lcerr_multi.h"
 #undef ERR_ENTRY
@@ -339,4 +344,5 @@ void lcurl_error_initlib(lua_State *L, int nup){
   lua_pushstring(L, _lcurl_err_category_name(LCURL_ERROR_MULTI ));lua_setfield(L, -2, "ERROR_MULTI");
   lua_pushstring(L, _lcurl_err_category_name(LCURL_ERROR_SHARE ));lua_setfield(L, -2, "ERROR_SHARE");
   lua_pushstring(L, _lcurl_err_category_name(LCURL_ERROR_FORM  ));lua_setfield(L, -2, "ERROR_FORM" );
+  lua_pushstring(L, _lcurl_err_category_name(LCURL_ERROR_URL   ));lua_setfield(L, -2, "ERROR_URL"  );
 }
